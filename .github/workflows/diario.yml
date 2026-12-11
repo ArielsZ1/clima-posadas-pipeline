@@ -1,0 +1,41 @@
+name: Clima diario de Posadas
+
+on:
+  schedule:
+    - cron: "0 12 * * *"   # 12:00 UTC = 9:00 en Argentina, todos los días
+  workflow_dispatch:        # botón para correrlo a mano desde GitHub
+    inputs:
+      desde:
+        description: "Fecha inicial AAAA-MM-DD (vacío = últimos 10 días)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write           # necesario para guardar el CSV actualizado en el repo
+
+jobs:
+  cargar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Correr el pipeline
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DESDE: ${{ github.event.inputs.desde }}
+        run: |
+          if [ -n "$DESDE" ]; then
+            python src/pipeline.py --desde "$DESDE"
+          else
+            python src/pipeline.py
+          fi
+      - name: Guardar el CSV en el repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/clima_posadas.csv
+          git diff --cached --quiet || git commit -m "Datos del clima al $(date -u +%F)"
+          git push
