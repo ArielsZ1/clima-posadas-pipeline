@@ -6,7 +6,7 @@ lo guarda en PostgreSQL y lo deja listo para tableros en Power BI o Looker Studi
 ## Cómo funciona
 
 ```
-GitHub Actions (todos los días, 9:00 AR)
+GitHub Actions (todos los días, 8:37 AR)
         │
         ▼
 src/pipeline.py ── extraer ──► API de archivo histórico de Open-Meteo
