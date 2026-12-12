@@ -2,7 +2,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
-from pipeline import transformar  # noqa: E402
+from pipeline import tramos, transformar  # noqa: E402
 
 # Respuesta real de Open-Meteo para Posadas, 8 al 10 de diciembre de 2026
 MUESTRA = {"daily": {
@@ -36,3 +36,18 @@ def test_descarta_dias_sin_dato():
     m = copy.deepcopy(MUESTRA)
     m["daily"]["temperature_2m_max"][2] = None
     assert len(transformar(m)) == 2
+
+
+def test_tramos_cubren_todo_el_rango_sin_huecos():
+    from datetime import date, timedelta
+    partes = list(tramos(date(2015, 1, 1), date(2026, 12, 11)))
+    assert partes[0][0] == date(2015, 1, 1)
+    assert partes[-1][1] == date(2026, 12, 11)
+    for (_, fin), (inicio, _) in zip(partes, partes[1:]):
+        assert inicio == fin + timedelta(days=1)
+    assert all((fin - inicio).days < 366 for inicio, fin in partes)
+
+
+def test_un_solo_tramo_para_la_corrida_diaria():
+    from datetime import date
+    assert list(tramos(date(2026, 12, 2), date(2026, 12, 11))) == [(date(2026, 12, 2), date(2026, 12, 11))]

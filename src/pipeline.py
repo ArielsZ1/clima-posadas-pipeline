@@ -13,6 +13,7 @@ import argparse
 import csv
 import os
 import sys
+import time
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -43,8 +44,20 @@ RUTA_CSV = Path(__file__).resolve().parent.parent / "data" / "clima_posadas.csv"
 
 
 # ---------- 1. Extraer ----------
-def extraer(desde: date, hasta: date) -> dict:
-    """Pide a Open-Meteo los datos diarios entre dos fechas (inclusive)."""
+def tramos(desde: date, hasta: date, dias: int = 366):
+    """Parte un rango largo en tramos de hasta un año, para no pedir todo de una vez."""
+    inicio = desde
+    while inicio <= hasta:
+        fin = min(inicio + timedelta(days=dias - 1), hasta)
+        yield inicio, fin
+        inicio = fin + timedelta(days=1)
+
+
+def extraer(desde: date, hasta: date, intentos: int = 3) -> dict:
+    """Pide a Open-Meteo los datos diarios entre dos fechas (inclusive).
+
+    Si la API tarda o falla, reintenta hasta 3 veces esperando un poco más cada vez.
+    """
     parametros = {
         "latitude": LATITUD,
         "longitude": LONGITUD,
@@ -53,8 +66,17 @@ def extraer(desde: date, hasta: date) -> dict:
         "daily": ",".join(VARIABLES),
         "timezone": ZONA_HORARIA,
     }
-    respuesta = requests.get(URL_ARCHIVO, params=parametros, timeout=60)
-    respuesta.raise_for_status()
+    for intento in range(1, intentos + 1):
+        try:
+            respuesta = requests.get(URL_ARCHIVO, params=parametros, timeout=120)
+            respuesta.raise_for_status()
+            break
+        except requests.RequestException as error:
+            if intento == intentos:
+                raise
+            espera = 10 * intento
+            print(f"  Intento {intento} falló ({error.__class__.__name__}); reintento en {espera} s")
+            time.sleep(espera)
     datos = respuesta.json()
     if datos.get("error"):
         raise RuntimeError(f"Open-Meteo devolvió un error: {datos.get('reason')}")
@@ -125,12 +147,12 @@ def main() -> None:
 
     import psycopg  # se importa acá para poder probar extraer/transformar sin la base
 
-    print(f"Extrayendo de {desde} a {hasta}...")
-    filas = transformar(extraer(desde, hasta))
-    print(f"{len(filas)} días con datos")
-
     with psycopg.connect(url_base) as conexion:
-        cargar(filas, conexion)
+        for inicio, fin in tramos(desde, hasta):
+            print(f"Extrayendo de {inicio} a {fin}...")
+            filas = transformar(extraer(inicio, fin))
+            cargar(filas, conexion)
+            print(f"  {len(filas)} días cargados")
         total = exportar_csv(conexion)
     print(f"Carga lista. La tabla tiene {total} días.")
 
