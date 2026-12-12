@@ -2,7 +2,8 @@ name: Clima diario de Posadas
 
 on:
   schedule:
-    - cron: "0 12 * * *"   # 12:00 UTC = 9:00 en Argentina, todos los días
+    - cron: "37 11 * * *"  # 11:37 UTC = 8:37 en Argentina. Minuto "raro" a propósito:
+                            # GitHub avisa que a la hora en punto puede demorar o saltear corridas.
   workflow_dispatch:        # botón para correrlo a mano desde GitHub
     inputs:
       desde:
